@@ -1,125 +1,140 @@
 <!DOCTYPE html>
+
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>予約案内 | 富良野希望未来病院グループ</title>
-  <meta name="description" content="富良野希望未来病院グループの予約案内です。予約の基本ルール、完全予約制の対象、予約フォームをご案内します。">
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<meta content="架空の病院を扱う創作サイト・デモです。実際の受診・医療相談・予約には利用できません。" name="description"/>
+<meta content="#245c51" name="theme-color"/>
+<title>予約案内・デモフォーム｜富良野希望未来病院グループ</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#f7f9f6;color:#263d36;font-family:-apple-system,BlinkMacSystemFont,"Yu Gothic",Meiryo,sans-serif;line-height:1.85;overflow-wrap:anywhere}
+a{color:#245c51;text-underline-offset:3px}
+a:focus-visible{outline:3px solid #a76413;outline-offset:4px}
+.container{width:min(1120px,calc(100% - 32px));margin:auto}
+header{background:#fff;border-bottom:1px solid #d6e2db;padding:22px 0}
+.brand{display:block;font-weight:bold;text-decoration:none;font-size:1.15rem}
+nav{display:flex;flex-wrap:wrap;gap:12px;margin-top:15px}
+nav a{padding:5px 8px}
+main{padding:35px 0}
+h1,h2,h3{line-height:1.5}
+h1{font-size:clamp(1.8rem,4vw,2.6rem)}
+section{margin-bottom:25px;padding:24px;background:#fff;border:1px solid #d6e2db;border-radius:14px}
+.notice{padding:20px;background:#fff6e7;border:1px solid #dfc79d;border-left:6px solid #a66c22;border-radius:10px}
+.button{display:inline-block;padding:12px 18px;background:#245c51;color:#fff;border-radius:9px;font-weight:bold;text-decoration:none}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:13px;border:1px solid #d6e2db;text-align:left;vertical-align:top}
+thead th{background:#edf5f1}
+tbody th{width:35%;background:#f6faf7}
+.note{font-size:.9rem;color:#52665d}
+li+li{margin-top:8px}
+footer{padding:26px 0;background:#173f37;color:#fff}
+footer a{color:#fff}
+.skip{position:absolute;left:10px;top:-100px;background:#fff;padding:12px;z-index:100}
+.skip:focus{top:10px}
+@media(max-width:600px){section{padding:18px}th,td{padding:9px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
 </head>
-<body>
-  <header class="site-header">
-    <div class="container header-inner">
-      <div class="logo">
-        <span class="logo-main">富良野希望未来病院グループ</span>
-        <span class="logo-sub">Furano Hope Future Hospital Group</span>
-      </div>
-      <nav class="global-nav">
-        <ul>
-          <li><a href="index.html">ホーム</a></li>
-          <li><a href="departments.html">診療科紹介</a></li>
-          <li><a href="gairai.html">外来診察予定表</a></li>
-          <li><a href="doctors.html">医師紹介</a></li>
-          <li><a href="reservation.html">予約案内</a></li>
-        </ul>
-      </nav>
-    </div>
-  </header>
-
-  <main>
-    <section class="page-hero">
-      <div class="container">
-        <p class="eyebrow">Reservation</p>
-        <h1>予約案内</h1>
-        <p class="page-lead">
-          当院の予約ルール、完全予約制の対象、予約フォームをご案内します。
-        </p>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="container card-grid cols-2">
-        <article class="card">
-          <h2>予約フォーム</h2>
-          <p>
-            予約をご希望の方は、下のボタンから予約フォームへお進みください。
-          </p>
-          <p style="margin-top: 16px;">
-            <a
-              href="https://docs.google.com/forms/d/e/1FAIpQLSeExIc--O2srrXXBPToLxZVku8YZY6iQyUkYmHUPeajeuKQOw/viewform?usp=header"
-              class="btn btn-primary"
-              target="_blank"
-              rel="noopener noreferrer"
-            >予約フォームを開く</a>
-          </p>
-        </article>
-
-        <article class="card">
-          <h2>関連リンク</h2>
-          <ul class="link-list">
-            <li><a href="gairai.html">外来診察予定表</a></li>
-            <li><a href="departments.html">診療科紹介</a></li>
-            <li><a href="doctors.html">医師紹介</a></li>
-            <li><a href="doctor-comments.html">公式医師紹介コメント集</a></li>
-          </ul>
-        </article>
-      </div>
-    </section>
-
-    <section class="section alt">
-      <div class="container card-grid cols-2">
-        <article class="card">
-          <h2>予約の基本ルール</h2>
-          <ul class="plain-list">
-            <li>原則として事前予約不要です。</li>
-            <li>外来診察予定表に名前がある医師は当日受診できる場合があります。</li>
-            <li>ただし、予約患者さんが優先されます。</li>
-            <li>専門外来や予定表に名前がない医師は完全予約制です。</li>
-          </ul>
-        </article>
-
-        <article class="card">
-          <h2>完全予約制になりやすい外来</h2>
-          <ul class="plain-list">
-            <li>精神科・児童精神科の専門外来</li>
-            <li>緩和ケア</li>
-            <li>遺伝カウンセリング</li>
-            <li>フォローアップ外来</li>
-            <li>月〜木午後の多くの専門診療枠</li>
-          </ul>
-        </article>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="container card-grid cols-2">
-        <article class="card">
-          <h2>予約前におすすめの確認順</h2>
-          <ol class="plain-list">
-            <li>外来診察予定表で診療日と担当医を確認</li>
-            <li>診療科紹介で受診先を確認</li>
-            <li>医師紹介で担当医を確認</li>
-            <li>必要に応じて予約フォームを利用</li>
-          </ol>
-        </article>
-
-        <article class="card">
-          <h2>受診先に迷う場合</h2>
-          <ul class="plain-list">
-            <li>どの診療科を受診するか迷う場合は総合診療科へ</li>
-            <li>感染症疑いの方は別館対応となる場合があります</li>
-            <li>精神科・児童精神科の専門医希望は事前相談がおすすめです</li>
-          </ul>
-        </article>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="container">
-      <hr class="soft">
-      <p>© 2026 富良野希望未来病院グループ / Furano Hope Future Hospital Group</p>
-    </div>
-  </footer>
+<body id="top"><div id="site-demo-notice" role="note" style="padding:12px 16px;background:#173f37;color:#fff;font-size:14px;line-height:1.8"><div style="max-width:1120px;margin:auto"><strong>創作サイト・デモです。</strong>実際の受診・医療相談・予約には利用できません。Googleフォームはデモ用です。実際の個人情報・病歴・症状などを入力・送信しないでください。掲載の電話番号は架空です。実際に発信しないでください。</div></div>
+<a class="skip" href="#main">本文へ移動</a>
+<header>
+<div class="container">
+<a class="brand" href="index.html">富良野希望未来病院グループ</a>
+<span>本院・トミカにじいろクリニック</span>
+<nav aria-label="メインメニュー">
+<a href="index.html">ホーム</a>
+<a href="news.html">お知らせ</a>
+<a href="departments.html">診療科紹介</a>
+<a href="gairai.html">外来診察予定表</a>
+<a href="doctors.html">医師紹介コメント</a>
+<a href="reservation.html">予約案内・デモフォーム</a>
+</nav>
+</div>
+</header>
+<main class="container" id="main">
+<h1>予約案内・デモフォーム</h1>
+<p>以下は架空の病院の診療・予約ルールです。
+実際の予約を受け付けるページではありません。</p>
+<section aria-labelledby="demo-title" id="demo-form">
+<h2 id="demo-title">Googleフォーム【デモ】</h2>
+<div class="notice">
+<p><strong>デモ用です。実際の診療予約はできません。</strong></p>
+<p>実名、住所、電話番号、メールアドレス、病歴、症状など、
+実際の個人情報・医療情報を入力・送信しないでください。</p>
+<p>入力テストを行う場合は、個人を特定できない架空のテストデータのみを使用してください。
+フォームへの送信で診察や予約が確定することはありません。</p>
+</div>
+<p style="margin-top:20px">
+<a aria-label="Googleフォーム、デモ用、実際の予約はできません。別のタブで開きます" class="button" href="https://docs.google.com/forms/d/e/1FAIpQLSeExIc--O2srrXXBPToLxZVku8YZY6iQyUkYmHUPeajeuKQOw/viewform?usp=header" rel="noopener noreferrer" target="_blank">Googleフォーム【デモ・実際の予約不可】</a><span data-demo-warning="true" style="display:block;margin-top:8px;font-size:14px">デモ用です。実際の予約はできません。実際の個人情報・医療情報を入力・送信しないでください。</span>
+</p>
+<p class="note">外部のGoogleフォームを別のタブで開きます。
+サイト側のデモ表示は、Googleフォーム本体の設定や回答収集を変更するものではありません。</p>
+</section>
+<section aria-labelledby="rules-title" id="rules">
+<h2 id="rules-title">予約の基本ルール〈創作設定〉</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th scope="col">対象</th><th scope="col">予約条件</th></tr></thead>
+<tbody>
+<tr><th scope="row">内科・小児科一般</th><td>通常外来は予約なし可。月〜木午後も同様です。休診・個別の予約枠は予定表をご確認ください。</td></tr>
+<tr><th scope="row">小児専門・思春期外来の午前</th><td>診療のある枠は予約なし可。医師を指定する場合は予約が必要です。</td></tr>
+<tr><th scope="row">小児専門・思春期外来の午後</th><td>予約制です。月〜木午後は完全予約制です。</td></tr>
+<tr><th scope="row">新生児発達外来・佐々木彩乃医師の通常診療</th><td>完全予約制です。</td></tr>
+<tr><th scope="row">月〜木午後のその他診療科</th><td>緊急の場合を除き完全予約制です。</td></tr>
+<tr><th scope="row">緩和ケア・遺伝カウンセリング・喫煙外来</th><td>予約に合わせて日時を調整します。予約者がいない場合は休診とする設定です。</td></tr>
+<tr><th scope="row">カウンセリング</th><td>予約が基本です。緊急性が高い場合は担当者との調整を行う設定です。</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">診療日・担当医・個別の例外は
+<a href="gairai.html">外来診察予定表</a>と合わせてご確認ください。
+以下の案内もすべて創作設定です。</p>
+</section>
+<section id="doctor-request">
+<h2>希望する医師の診察について</h2>
+<ul>
+<li>予定表に掲載されている医師を指定する場合は予約が必要です。</li>
+<li>予定表に掲載されていない医師の診察希望は、代表電話で可否・日時を相談する設定です。</li>
+<li>予約なしで受診できる枠でも、特定の医師の診察を確約するものではありません。</li>
+</ul>
+<div class="notice">
+<p><strong>代表電話〈架空・発信禁止〉：1155-2431-1177</strong></p>
+<p>創作設定上の番号です。実際に発信しないでください。</p>
+</div>
+</section>
+<section id="weekend">
+<h2>トミカ分院の土曜日・日曜日</h2>
+<ul>
+<li>土曜午前の小児専門・思春期は予約なし可。医師指定は予約制です。</li>
+<li>土曜の小児科一般・小児専門は午前で終了します。</li>
+<li>土曜午後の通常外来は、予定表に掲載された内科・整形外科・児童精神科が対象です。</li>
+<li>日曜午前の一般内科・小児専門は予約なし可。医師指定は予約制です。</li>
+<li>日曜12:00以降の通常外来は休診です。</li>
+</ul>
+<p>本院の日曜の小児専門定期外来は休診です。分院の案内と区別してください。</p>
+</section>
+<section>
+<h2>関連ページ</h2>
+<ul>
+<li><a href="gairai.html">外来診察予定表</a></li>
+<li><a href="departments.html">診療科紹介</a></li>
+<li><a href="doctors.html">医師紹介コメント・経営陣・外部監査委員会</a></li>
+<li><a href="news.html">お知らせ</a></li>
+</ul>
+</section>
+</main>
+<footer>
+<div class="container">
+<p>富良野希望未来病院グループ〈創作サイト〉</p>
+<p>人物・所属・資格・診療体制・連絡先は創作設定です。
+実際の受診・医療相談・予約には利用できません。</p>
+<p>サイト案内整理日：2026年12月28日</p>
+<p><a href="index.html">ホームへ戻る</a></p>
+</div>
+</footer>
 </body>
 </html>
