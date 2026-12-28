@@ -1,0 +1,901 @@
+name: サイト全体の案内を修正
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/fix-site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: hospital-site-maintenance
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: 現在のファイルを取得
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Pythonを準備
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: HTML編集用ライブラリを準備
+        run: python -m pip install "beautifulsoup4==4.12.3"
+
+      - name: 公開設定を確認
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          settings="$(gh api "repos/${GITHUB_REPOSITORY}/pages")"
+          build_type="$(jq -r '.build_type // "legacy"' <<< "$settings")"
+          source_branch="$(jq -r '.source.branch // ""' <<< "$settings")"
+          source_path="$(jq -r '.source.path // ""' <<< "$settings")"
+
+          if [[ "$build_type" != "legacy" ||
+                "$source_branch" != "main" ||
+                "$source_path" != "/" ]]; then
+            echo "::error::この修正処理は main ブランチのルートから公開する設定用です。現在のPages設定に合わせた調整が必要なため、ファイルを変更せず停止します。"
+            exit 1
+          fi
+
+      - name: 関連ページを修正して確認
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from urllib.parse import urlsplit, urlunsplit
+          from html import escape
+          from collections import Counter
+          import json
+          import os
+          import re
+          from bs4 import BeautifulSoup
+
+          ROOT = Path(".")
+          SETTING_DATE = "2027年1月28日"
+          EDIT_DATE = "2026年12月28日"
+
+          def parse(text):
+              return BeautifulSoup(text, "html.parser")
+
+          def text(node):
+              return node.get_text(" ", strip=True) if node else ""
+
+          def compact(value):
+              return re.sub(r"\s+", "", value or "")
+
+          def required(node, label):
+              if node is None:
+                  raise RuntimeError(
+                      f"必要な場所が見つかりません：{label}。"
+                      "誤った変更を防ぐため停止しました。"
+                  )
+              return node
+
+          def fill(node, markup):
+              required(node, "編集対象")
+              node.clear()
+              fragment = parse(markup)
+              for child in list(fragment.contents):
+                  node.append(child.extract())
+              return node
+
+          def is_google_form(url):
+              parts = urlsplit(url or "")
+              host = (parts.hostname or "").lower()
+              return (
+                  host == "forms.gle"
+                  or host == "forms.google.com"
+                  or (
+                      host == "docs.google.com"
+                      and parts.path.startswith("/forms/")
+                  )
+              )
+
+          original = {
+              p.name: p.read_text(encoding="utf-8-sig")
+              for p in ROOT.glob("*.html")
+          }
+          needed = {
+              "index.html",
+              "news.html",
+              "departments.html",
+              "reservation.html",
+              "doctors.html",
+              "doctor-comments.html",
+              "gairai.html",
+          }
+          missing = needed - original.keys()
+          if missing:
+              raise RuntimeError(
+                  "必要なファイルがありません：" + "、".join(sorted(missing))
+              )
+
+          pages = {name: parse(source) for name, source in original.items()}
+
+          reservation_old = pages["reservation.html"]
+          form_links = [
+              a["href"]
+              for a in reservation_old.select("a[href]")
+              if is_google_form(a.get("href"))
+          ]
+          if not form_links:
+              raise RuntimeError(
+                  "現在のGoogleフォームのリンクが見つからないため停止しました。"
+              )
+          form_url = form_links[0]
+
+          def simple_page(title, main):
+              return parse(f"""<!DOCTYPE html>
+          <html lang="ja">
+          <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <meta name="description" content="架空の病院を扱う創作サイト・デモです。実際の受診・医療相談・予約には利用できません。">
+          <meta name="theme-color" content="#245c51">
+          <title>{escape(title)}｜富良野希望未来病院グループ</title>
+          <style>
+          *{{box-sizing:border-box}}
+          html{{scroll-behavior:smooth}}
+          body{{margin:0;background:#f7f9f6;color:#263d36;font-family:-apple-system,BlinkMacSystemFont,"Yu Gothic",Meiryo,sans-serif;line-height:1.85;overflow-wrap:anywhere}}
+          a{{color:#245c51;text-underline-offset:3px}}
+          a:focus-visible{{outline:3px solid #a76413;outline-offset:4px}}
+          .container{{width:min(1120px,calc(100% - 32px));margin:auto}}
+          header{{background:#fff;border-bottom:1px solid #d6e2db;padding:22px 0}}
+          .brand{{display:block;font-weight:bold;text-decoration:none;font-size:1.15rem}}
+          nav{{display:flex;flex-wrap:wrap;gap:12px;margin-top:15px}}
+          nav a{{padding:5px 8px}}
+          main{{padding:35px 0}}
+          h1,h2,h3{{line-height:1.5}}
+          h1{{font-size:clamp(1.8rem,4vw,2.6rem)}}
+          section{{margin-bottom:25px;padding:24px;background:#fff;border:1px solid #d6e2db;border-radius:14px}}
+          .notice{{padding:20px;background:#fff6e7;border:1px solid #dfc79d;border-left:6px solid #a66c22;border-radius:10px}}
+          .button{{display:inline-block;padding:12px 18px;background:#245c51;color:#fff;border-radius:9px;font-weight:bold;text-decoration:none}}
+          .table-wrap{{overflow-x:auto}}
+          table{{width:100%;border-collapse:collapse}}
+          th,td{{padding:13px;border:1px solid #d6e2db;text-align:left;vertical-align:top}}
+          thead th{{background:#edf5f1}}
+          tbody th{{width:35%;background:#f6faf7}}
+          .note{{font-size:.9rem;color:#52665d}}
+          li+li{{margin-top:8px}}
+          footer{{padding:26px 0;background:#173f37;color:#fff}}
+          footer a{{color:#fff}}
+          .skip{{position:absolute;left:10px;top:-100px;background:#fff;padding:12px;z-index:100}}
+          .skip:focus{{top:10px}}
+          @media(max-width:600px){{section{{padding:18px}}th,td{{padding:9px}}}}
+          @media(prefers-reduced-motion:reduce){{html{{scroll-behavior:auto}}}}
+          </style>
+          </head>
+          <body id="top">
+          <a class="skip" href="#main">本文へ移動</a>
+          <header>
+          <div class="container">
+          <a class="brand" href="index.html">富良野希望未来病院グループ</a>
+          <span>本院・トミカにじいろクリニック</span>
+          <nav aria-label="メインメニュー">
+          <a href="index.html">ホーム</a>
+          <a href="news.html">お知らせ</a>
+          <a href="departments.html">診療科紹介</a>
+          <a href="gairai.html">外来診察予定表</a>
+          <a href="doctors.html">医師紹介コメント</a>
+          <a href="reservation.html">予約案内・デモフォーム</a>
+          </nav>
+          </div>
+          </header>
+          <main id="main" class="container">
+          {main}
+          </main>
+          <footer>
+          <div class="container">
+          <p>富良野希望未来病院グループ〈創作サイト〉</p>
+          <p>人物・所属・資格・診療体制・連絡先は創作設定です。
+          実際の受診・医療相談・予約には利用できません。</p>
+          <p>サイト案内整理日：{EDIT_DATE}</p>
+          <p><a href="index.html">ホームへ戻る</a></p>
+          </div>
+          </footer>
+          </body>
+          </html>""")
+
+          pages["reservation.html"] = simple_page(
+              "予約案内・デモフォーム",
+              f"""
+          <h1>予約案内・デモフォーム</h1>
+          <p>以下は架空の病院の診療・予約ルールです。
+          実際の予約を受け付けるページではありません。</p>
+
+          <section id="demo-form" aria-labelledby="demo-title">
+          <h2 id="demo-title">Googleフォーム【デモ】</h2>
+          <div class="notice">
+          <p><strong>デモ用です。実際の診療予約はできません。</strong></p>
+          <p>実名、住所、電話番号、メールアドレス、病歴、症状など、
+          実際の個人情報・医療情報を入力・送信しないでください。</p>
+          <p>入力テストを行う場合は、個人を特定できない架空のテストデータのみを使用してください。
+          フォームへの送信で診察や予約が確定することはありません。</p>
+          </div>
+          <p style="margin-top:20px">
+          <a class="button" href="{escape(form_url, quote=True)}"
+          target="_blank" rel="noopener noreferrer">Googleフォーム【デモ・実際の予約不可】</a>
+          </p>
+          <p class="note">外部のGoogleフォームを別のタブで開きます。
+          サイト側のデモ表示は、Googleフォーム本体の設定や回答収集を変更するものではありません。</p>
+          </section>
+
+          <section id="rules" aria-labelledby="rules-title">
+          <h2 id="rules-title">予約の基本ルール〈創作設定〉</h2>
+          <div class="table-wrap">
+          <table>
+          <thead><tr><th scope="col">対象</th><th scope="col">予約条件</th></tr></thead>
+          <tbody>
+          <tr><th scope="row">内科・小児科一般</th><td>通常外来は予約なし可。月〜木午後も同様です。休診・個別の予約枠は予定表をご確認ください。</td></tr>
+          <tr><th scope="row">小児専門・思春期外来の午前</th><td>診療のある枠は予約なし可。医師を指定する場合は予約が必要です。</td></tr>
+          <tr><th scope="row">小児専門・思春期外来の午後</th><td>予約制です。月〜木午後は完全予約制です。</td></tr>
+          <tr><th scope="row">新生児発達外来・佐々木彩乃医師の通常診療</th><td>完全予約制です。</td></tr>
+          <tr><th scope="row">月〜木午後のその他診療科</th><td>緊急の場合を除き完全予約制です。</td></tr>
+          <tr><th scope="row">緩和ケア・遺伝カウンセリング・喫煙外来</th><td>予約に合わせて日時を調整します。予約者がいない場合は休診とする設定です。</td></tr>
+          <tr><th scope="row">カウンセリング</th><td>予約が基本です。緊急性が高い場合は担当者との調整を行う設定です。</td></tr>
+          </tbody>
+          </table>
+          </div>
+          <p class="note">診療日・担当医・個別の例外は
+          <a href="gairai.html">外来診察予定表</a>と合わせてご確認ください。
+          以下の案内もすべて創作設定です。</p>
+          </section>
+
+          <section id="doctor-request">
+          <h2>希望する医師の診察について</h2>
+          <ul>
+          <li>予定表に掲載されている医師を指定する場合は予約が必要です。</li>
+          <li>予定表に掲載されていない医師の診察希望は、代表電話で可否・日時を相談する設定です。</li>
+          <li>予約なしで受診できる枠でも、特定の医師の診察を確約するものではありません。</li>
+          </ul>
+          <div class="notice">
+          <p><strong>代表電話〈架空・発信禁止〉：1155-2431-1177</strong></p>
+          <p>創作設定上の番号です。実際に発信しないでください。</p>
+          </div>
+          </section>
+
+          <section id="weekend">
+          <h2>トミカ分院の土曜日・日曜日</h2>
+          <ul>
+          <li>土曜午前の小児専門・思春期は予約なし可。医師指定は予約制です。</li>
+          <li>土曜の小児科一般・小児専門は午前で終了します。</li>
+          <li>土曜午後の通常外来は、予定表に掲載された内科・整形外科・児童精神科が対象です。</li>
+          <li>日曜午前の一般内科・小児専門は予約なし可。医師指定は予約制です。</li>
+          <li>日曜12:00以降の通常外来は休診です。</li>
+          </ul>
+          <p>本院の日曜の小児専門定期外来は休診です。分院の案内と区別してください。</p>
+          </section>
+
+          <section>
+          <h2>関連ページ</h2>
+          <ul>
+          <li><a href="gairai.html">外来診察予定表</a></li>
+          <li><a href="departments.html">診療科紹介</a></li>
+          <li><a href="doctors.html">医師紹介コメント・経営陣・外部監査委員会</a></li>
+          <li><a href="news.html">お知らせ</a></li>
+          </ul>
+          </section>
+          """
+          )
+
+          pages["doctor-comments.html"] = simple_page(
+              "医師紹介ページのご案内",
+              """
+          <section>
+          <h1>医師紹介ページを統一しました</h1>
+          <p>医師紹介コメント・病院経営陣・外部監査委員会の情報は、
+          次のページにまとめています。</p>
+          <p><a class="button" href="doctors.html">医師紹介コメントを見る</a></p>
+          <p>自動で移動しない場合は、上のリンクを押してください。</p>
+          </section>
+          """
+          )
+          old_page = pages["doctor-comments.html"]
+          refresh = old_page.new_tag(
+              "meta",
+              attrs={
+                  "http-equiv": "refresh",
+                  "content": "0; url=doctors.html",
+              },
+          )
+          old_page.head.append(refresh)
+          old_page.head.append(
+              old_page.new_tag(
+                  "meta",
+                  attrs={"name": "robots", "content": "noindex,follow"},
+              )
+          )
+
+          s = pages["doctors.html"]
+          before_names = Counter(
+              compact(text(card.find("h3")))
+              for card in s.select("article.card")
+          )
+
+          def doctor_card(name):
+              matches = [
+                  card for card in s.select("article.card")
+                  if compact(text(card.find("h3"))) == compact(name)
+              ]
+              if len(matches) != 1:
+                  raise RuntimeError(f"医師紹介の確認が必要です：{name}")
+              return matches[0]
+
+          mikaru = doctor_card("蝸堂 みかる")
+          midori = doctor_card("笠木 緑")
+          kokage = doctor_card("紡木 こかげ")
+
+          roles = {
+              "蝸堂 みかる": "病院長／別館臨床最高執行責任者〈COO〉・小児科全般主任部長・児童精神・特殊外科連撃統括医〈創作役職〉",
+              "笠木 緑": "最高顧問／児童精神科・精神科主任係長",
+              "紡木 こかげ": "思春期科・小児科外来医長",
+          }
+          messages = {
+              "蝸堂 みかる": "病院長として、患者さんとご家族、職員の声を大切にします。本院とトミカ分院が支え合い、安全な診療と透明性のある運営を続けられる体制を整えます。",
+              "笠木 緑": "最高顧問として新体制を支えます。精神科・児童精神科の診療、フォローアップ、院内のリエゾン支援をつなぎ、相談を続けられる環境づくりに取り組みます。",
+              "紡木 こかげ": "思春期科・小児科の外来診療を通じて、子どもたちとご家族を支えます。成長に伴う変化に丁寧に向き合い、各診療科や地域の支援と連携します。",
+          }
+          for name in roles:
+              card = doctor_card(name)
+              required(card.select_one(".role"), name + "の役職").string = roles[name]
+              required(card.select_one(".message"), name + "のコメント").string = messages[name]
+
+          leaders = required(s.select_one("#leaders .grid"), "経営陣")
+          children = required(s.select_one("#pediatrics .grid"), "小児科")
+          mikaru.extract()
+          midori.extract()
+          kokage.extract()
+          leaders.insert(0, mikaru)
+          mikaru.insert_after(midori)
+          children.insert(0, kokage)
+
+          psychiatry_note = s.select_one("#psychiatry .section-heading p")
+          if psychiatry_note:
+              psychiatry_note.string = (
+                  "周央サンゴ・笠木緑は病院経営陣の欄に掲載しています。"
+                  "フォローアップ・リエゾンは精神科・児童精神科に統合しています。"
+              )
+
+          audit = required(s.select_one("#audit"), "外部監査委員会")
+          expected_rows = {
+              "病院長": "蝸堂 みかる",
+              "最高顧問": "笠木 緑",
+          }
+          found_rows = set()
+          mayor_found = False
+          for row in audit.select("tbody tr"):
+              heading = compact(text(row.find("th")))
+              cell = row.find("td")
+              if heading in expected_rows and cell:
+                  cell.string = expected_rows[heading]
+                  found_rows.add(heading)
+              if heading.startswith("トミカ市長") and cell:
+                  cell.string = "海妹 四葉"
+                  mayor_found = True
+          if found_rows != set(expected_rows) or not mayor_found:
+              raise RuntimeError("外部監査委員会の人事欄を確認できませんでした。")
+
+          hero_note = required(s.select_one(".hero .note"), "人事設定日の説明")
+          hero_note.string = (
+              f"人事設定日：{SETTING_DATE}〈創作設定上の日付〉。"
+              f"サイト案内整理日：{EDIT_DATE}。"
+              "人物の役職・所属・コメントは創作設定です。"
+          )
+
+          notice = s.select_one(
+              "#personnel-setting-notice, "
+              "#personnel-notice-20270128, "
+              ".personnel-notice"
+          )
+          if notice is None:
+              notice = s.new_tag("div")
+              leaders.insert_before(notice)
+          notice["id"] = "personnel-setting-notice"
+          notice["class"] = ["notice", "personnel-notice"]
+          notice["style"] = "margin-bottom:24px"
+          fill(
+              notice,
+              f"<h3>人事設定のご案内</h3>"
+              f"<p><strong>人事設定日：{SETTING_DATE}〈創作設定〉</strong></p>"
+              "<p>病院長：蝸堂 みかる／最高顧問：笠木 緑／"
+              "外部監査委員会のトミカ市長：海妹 四葉</p>"
+              "<p>紡木こかげは思春期科・小児科外来医長として"
+              "小児科・思春期の欄に掲載しています。</p>"
+              "<p class='note'>創作上の日付・人事です。"
+              "実在する人物や組織の人事を示しません。</p>",
+          )
+
+          audit_tag = audit.select_one(".section-heading .tag")
+          if audit_tag:
+              audit_tag.string = f"人事設定日：{SETTING_DATE}〈創作〉"
+
+          audit_notice = audit.select_one(".notice")
+          if audit_notice:
+              update = audit_notice.find(id="audit-personnel-setting")
+              if update is None:
+                  update = s.new_tag("p", id="audit-personnel-setting")
+                  audit_notice.insert(0, update)
+              update.string = (
+                  f"人事設定日：{SETTING_DATE}〈創作〉。"
+                  "病院長：蝸堂みかる、最高顧問：笠木緑、"
+                  "トミカ市長：海妹四葉。"
+                  "2026年11月24日の記載は、委員会の過去の再編日時です。"
+              )
+
+          for p in s.find_all("p"):
+              if "小児専門・新生児発達外来などは事前予約が必要" in text(p):
+                  p.string = (
+                      "内科・小児科一般は月〜木午後も予約なし可。"
+                      "小児専門・思春期は午前予約なし可・午後予約制です。"
+                      "医師指定は予約が必要です。"
+                      "新生児発達外来と佐々木彩乃医師の通常診療は完全予約制です。"
+                  )
+
+          for script in list(s.find_all("script")):
+              code = script.string or script.get_text()
+              if "function updatePersonnel" in code:
+                  script.decompose()
+
+          for node in list(s.find_all(string=True)):
+              if node.parent and node.parent.name not in {"script", "style"}:
+                  value = str(node)
+                  if "人事情報更新日：" in value:
+                      node.replace_with(
+                          value.replace(
+                              "人事情報更新日：",
+                              "人事設定日〈創作設定〉：",
+                          )
+                      )
+
+          after_names = Counter(
+              compact(text(card.find("h3")))
+              for card in s.select("article.card")
+          )
+          if before_names != after_names:
+              raise RuntimeError("医師紹介の人数・氏名が変わったため停止しました。")
+
+          d = pages["departments.html"]
+          specialty = required(
+              d.select_one("#pediatric-specialty"),
+              "小児専門・思春期外来",
+          )
+          required(specialty.select_one(".tag"), "小児専門の見出し").string = (
+              "午前予約なし可・午後予約制"
+          )
+          description = specialty.find("p")
+          required(description, "小児専門の説明").string = (
+              "小児専門診療・思春期の相談に対応します。"
+              "小児科一般とは別の専門外来です。"
+          )
+          fill(
+              required(specialty.select_one(".operation"), "小児専門の予約条件"),
+              "診療のある午前枠：予約なし可。医師指定は予約が必要です。<br>"
+              "午後：予約制。月〜木午後は完全予約制です。<br>"
+              "周央サンゴの思春期担当：水曜のみ。<br>"
+              "本院の日曜定期専門外来：休診。",
+          )
+
+          walk_in = required(
+              d.select_one('section[aria-labelledby="walk-in-title"]'),
+              "予約なし受診の説明",
+          )
+          for p in walk_in.find_all("p"):
+              if "※小児専門" in text(p):
+                  p.string = (
+                      "小児専門・思春期は午前予約なし可・午後予約制です。"
+                      "医師指定は予約が必要です。"
+                      "新生児発達外来と佐々木彩乃医師の通常診療は完全予約制です。"
+                  )
+
+          tomica = required(d.select_one("#tomica"), "トミカ分院")
+          for row in tomica.select("tbody tr"):
+              cells = row.find_all("td", recursive=False)
+              if len(cells) >= 2 and "小児専門・思春期" in text(cells[0]):
+                  cells[-1].string = "午前は予約なし可・医師指定は予約制"
+
+          rules = required(d.select_one("#rules"), "診療科紹介の予約ルール")
+          for row in rules.select("tbody tr"):
+              if compact(text(row.find("th"))) == "日曜":
+                  required(row.find("td"), "日曜の予約条件").string = (
+                      "本院の小児専門定期外来は休診です。"
+                      "トミカ分院の小児専門は午前予約なし可・医師指定は予約制です。"
+                      "分院の通常外来は12:00まで。その他は予定表の個別条件をご確認ください。"
+                  )
+
+          rules_body = required(rules.select_one("tbody"), "予約ルールの表")
+          extra_rules = {
+              "小児専門・思春期外来": "午前は予約なし可・午後は予約制。医師指定は予約が必要です。新生児発達外来は完全予約制です。",
+              "医師指定・予定表未掲載の医師": "掲載医師の指定は予約制。未掲載医師の診察希望は代表電話で可否・日時を相談する創作設定です。実際に発信しないでください。",
+          }
+          for heading, value in extra_rules.items():
+              matching = [
+                  row for row in rules_body.find_all("tr", recursive=False)
+                  if compact(text(row.find("th"))) == compact(heading)
+              ]
+              if matching:
+                  row = matching[0]
+                  required(row.find("td"), heading).string = value
+              else:
+                  row = d.new_tag("tr")
+                  th = d.new_tag("th", scope="row")
+                  th.string = heading
+                  td = d.new_tag("td")
+                  td.string = value
+                  row.extend([th, td])
+                  rules_body.append(row)
+
+          for details in d.find_all("details"):
+              if "内科・小児科は午後も予約なし" in text(details.find("summary")):
+                  required(details.find("p"), "予約のよくある質問").string = (
+                      "内科・小児科一般は月〜木午後も予約なしで受診できます。"
+                      "小児専門・思春期は午前予約なし可・午後予約制です。"
+                      "医師指定は予約が必要です。"
+                      "新生児発達外来と佐々木彩乃医師の通常診療は完全予約制です。"
+                      "分院の土曜午後は小児科休診です。"
+                  )
+
+          for filename in ("news.html", "gairai.html"):
+              page = pages[filename]
+              for p in page.find_all("p"):
+                  value = text(p)
+                  if (
+                      "適用開始日は別途案内します" in value
+                      and ("改定内容" in value or "本予定表" in value)
+                  ):
+                      p.string = (
+                          "本欄と外来診察予定表は、同じ創作上の現行設定を掲載しています。"
+                          "実在する医療機関の診療開始を告知するものではありません。"
+                      )
+
+          news_section = pages["news.html"].select_one("#outpatient-update")
+          if news_section:
+              for node in list(news_section.find_all(string=True)):
+                  if node.parent and node.parent.name not in {"script", "style"}:
+                      value = str(node)
+                      value = value.replace("変更します", "変更しています")
+                      value = value.replace("追加します", "追加しています")
+                      if value != str(node):
+                          node.replace_with(value)
+
+          home = pages["index.html"]
+          for p in home.find_all("p"):
+              if "今回の変更内容は、お知らせと外来診察予定表の案内を優先" in text(p):
+                  p.string = (
+                      "予約条件と、Googleフォームのデモ案内をご確認いただけます。"
+                  )
+          for a in home.select("a[href]"):
+              if "最新の予約案内を見る" in text(a):
+                  a["href"] = "reservation.html"
+
+          first = pages.get("first-visit.html")
+          if first:
+              for article in first.find_all("article"):
+                  if text(article.find("h2")) == "受診時の注意":
+                      rule_list = article.find("ul")
+                      if rule_list:
+                          fill(
+                              rule_list,
+                              "<li>以下は架空の病院の受診ルールです。</li>"
+                              "<li>内科・小児科一般は月〜木午後も予約なし可です。</li>"
+                              "<li>小児専門・思春期は午前予約なし可・午後予約制です。</li>"
+                              "<li>予定表掲載医師の指定は予約が必要です。未掲載医師は代表電話で相談する設定です。</li>"
+                              "<li>新生児発達外来・佐々木彩乃医師の通常診療は完全予約制です。</li>"
+                              "<li>個別の診療日と予約条件は外来診察予定表をご確認ください。</li>",
+                          )
+
+          anchor_map = {
+              "obgyn": "obstetrics",
+              "mental": "psychiatry",
+              "skin-eye-ent": "specialty",
+              "palliative": "specialty",
+              "urology": "general",
+              "residents": "training",
+          }
+          doctor_ids = {
+              element["id"]
+              for element in pages["doctors.html"].select("[id]")
+          }
+
+          for filename, page in pages.items():
+              required(page.head, filename + "のhead")
+              required(page.body, filename + "のbody")
+
+              banner = page.select_one(
+                  "#site-demo-notice, .fiction, .fiction-banner"
+              )
+              if banner is None:
+                  banner = page.new_tag("div")
+                  page.body.insert(0, banner)
+              banner["id"] = "site-demo-notice"
+              banner["role"] = "note"
+              banner["style"] = (
+                  "padding:12px 16px;background:#173f37;color:#fff;"
+                  "font-size:14px;line-height:1.8"
+              )
+              fill(
+                  banner,
+                  '<div style="max-width:1120px;margin:auto">'
+                  "<strong>創作サイト・デモです。</strong>"
+                  "実際の受診・医療相談・予約には利用できません。"
+                  "Googleフォームはデモ用です。"
+                  "実際の個人情報・病歴・症状などを入力・送信しないでください。"
+                  "掲載の電話番号は架空です。実際に発信しないでください。"
+                  "</div>",
+              )
+
+              description = page.find("meta", attrs={"name": "description"})
+              if description:
+                  value = description.get("content", "")
+                  if "創作" not in value and "デモ" not in value:
+                      description["content"] = "創作サイト・デモです。" + value
+
+              for a in list(page.select("a[href]")):
+                  href = a.get("href", "")
+                  parts = urlsplit(href)
+
+                  if not parts.scheme and not parts.netloc:
+                      if parts.path in {"doctor-comments.html", "./doctor-comments.html"}:
+                          fragment = anchor_map.get(parts.fragment, parts.fragment)
+                          if fragment not in doctor_ids:
+                              fragment = ""
+                          a["href"] = urlunsplit(
+                              ("", "", "doctors.html", "", fragment)
+                          )
+                          if "公式医師紹介コメント集" in text(a):
+                              a.string = "医師紹介コメント"
+
+                  if is_google_form(href):
+                      a.string = "Googleフォーム【デモ・実際の予約不可】"
+                      a["target"] = "_blank"
+                      a["rel"] = ["noopener", "noreferrer"]
+                      a["aria-label"] = (
+                          "Googleフォーム、デモ用、実際の予約はできません。"
+                          "別のタブで開きます"
+                      )
+                      warning = a.find_next_sibling(
+                          "span", attrs={"data-demo-warning": "true"}
+                      )
+                      if warning is None:
+                          warning = page.new_tag(
+                              "span",
+                              attrs={"data-demo-warning": "true"},
+                          )
+                          warning["style"] = (
+                              "display:block;margin-top:8px;font-size:14px"
+                          )
+                          warning.string = (
+                              "デモ用です。実際の予約はできません。"
+                              "実際の個人情報・医療情報を入力・送信しないでください。"
+                          )
+                          a.insert_after(warning)
+
+                  if parts.scheme.lower() == "tel":
+                      del a["href"]
+                      a["aria-disabled"] = "true"
+                      if "架空" not in text(a):
+                          a.append("〈架空・発信しないでください〉")
+
+              for iframe in list(page.find_all("iframe", src=True)):
+                  if is_google_form(iframe.get("src")):
+                      link = page.new_tag(
+                          "a", href="reservation.html#demo-form"
+                      )
+                      link.string = "Googleフォームのデモ案内を見る"
+                      iframe.replace_with(link)
+
+          js_path = ROOT / "site.js"
+          js_output = None
+          if js_path.exists():
+              js_output = js_path.read_text(encoding="utf-8-sig")
+
+              js_roles = {
+                  "紡木 こかげ": (
+                      "小児科・思春期科",
+                      "思春期科・小児科外来医長",
+                      "小児・思春期の外来診療を担います。人物・役職は創作設定です。",
+                  ),
+                  "蝸堂 みかる": (
+                      "病院経営陣",
+                      roles["蝸堂 みかる"],
+                      "病院長として本院・分院の連携と運営を支えます。創作設定です。",
+                  ),
+                  "笠木 緑": (
+                      "病院経営陣",
+                      roles["笠木 緑"],
+                      "最高顧問として診療と運営を支えます。創作設定です。",
+                  ),
+              }
+
+              for name, (category, role, comment) in js_roles.items():
+                  pattern = re.compile(
+                      r'\{[^{}]*"?name"?\s*:\s*"'
+                      + re.escape(name)
+                      + r'"[^{}]*\}',
+                      re.S,
+                  )
+                  matches = list(pattern.finditer(js_output))
+                  if len(matches) > 1:
+                      raise RuntimeError(f"共通データの氏名が重複しています：{name}")
+
+                  if matches:
+                      def update_object(match):
+                          block = match.group(0)
+                          values = {
+                              "category": category,
+                              "role": role,
+                              "comment": comment,
+                          }
+                          for key, value in values.items():
+                              field = re.compile(
+                                  r'("?' + re.escape(key)
+                                  + r'"?\s*:\s*)"(?:\\.|[^"\\])*"'
+                              )
+                              block, count = field.subn(
+                                  lambda m: m.group(1)
+                                  + json.dumps(value, ensure_ascii=False),
+                                  block,
+                              )
+                              if count != 1:
+                                  raise RuntimeError(
+                                      f"共通データの項目を確認できません：{name}/{key}"
+                                  )
+                          return block
+                      js_output = pattern.sub(update_object, js_output)
+                  elif name == "笠木 緑":
+                      item = json.dumps(
+                          {
+                              "category": category,
+                              "name": name,
+                              "role": role,
+                              "comment": comment,
+                          },
+                          ensure_ascii=False,
+                      )
+                      js_output, count = re.subn(
+                          r"const\s+doctorData\s*=\s*\[",
+                          lambda m: m.group(0) + "\n" + item + ",",
+                          js_output,
+                          count=1,
+                      )
+                      if count != 1:
+                          raise RuntimeError("共通医師データの先頭を確認できません。")
+                  else:
+                      raise RuntimeError(f"共通医師データが見つかりません：{name}")
+
+              js_replacements = {
+                  "小児専門外来は原則予約制です":
+                  "小児専門・思春期は午前予約なし可・午後予約制です。医師指定は予約が必要です。新生児発達外来は完全予約制です",
+                  "平日は日勤中心、土曜は午前一般＋午後予約、日曜は午前診療のみです。夜間は当番制で補完体制を整えています。":
+                  "平日は日中診療が中心です。土曜の小児科は午前まで、その他の通常外来は15:30までです。日曜の通常外来は12:00までです。個別条件は外来診察予定表をご確認ください。",
+                  "土曜午後は完全予約制です":
+                  "土曜午後は小児科休診です。予定表にある通常外来は予約なし可、医師指定は予約制です",
+                  "専門医による診察を希望される方は事前予約または受付への相談をおすすめします。":
+                  "予定表掲載医師の指定は予約制です。未掲載医師の診察希望は代表電話で相談する創作設定です。",
+              }
+              for old, new in js_replacements.items():
+                  js_output = js_output.replace(old, new)
+
+          output = {
+              name: page.decode(formatter="minimal").rstrip() + "\n"
+              for name, page in pages.items()
+          }
+
+          # 保存前に主要な修正とHTMLの骨格を確認します。
+          for name, source in output.items():
+              check = parse(source)
+              if len(check.find_all("html")) != 1:
+                  raise RuntimeError(f"HTMLの構造を確認してください：{name}")
+              required(check.head, name + "のhead")
+              required(check.body, name + "のbody")
+              required(
+                  check.find(id="site-demo-notice"),
+                  name + "のデモ注意書き",
+              )
+              for a in check.select("a[href]"):
+                  if is_google_form(a.get("href")) and "デモ" not in text(a):
+                      raise RuntimeError(f"フォームのデモ表記がありません：{name}")
+
+          doctors_check = parse(output["doctors.html"])
+          if "蝸堂みかる" not in compact(
+              text(doctors_check.select_one("#leaders"))
+          ):
+              raise RuntimeError("病院長の紹介を確認できません。")
+
+          dept_check = parse(output["departments.html"])
+          if "すべて予約制" in text(
+              dept_check.select_one("#pediatric-specialty")
+          ):
+              raise RuntimeError("小児専門に古い予約条件が残っています。")
+
+          if "龍巻" in text(parse(output["doctor-comments.html"])):
+              raise RuntimeError("旧コメント集に古い人事が残っています。")
+
+          # すべての確認を終えてからファイルに書き込みます。
+          changed = []
+          for name, source in output.items():
+              if source != original[name]:
+                  (ROOT / name).write_text(source, encoding="utf-8")
+                  changed.append(name)
+
+          if js_output is not None:
+              old_js = js_path.read_text(encoding="utf-8-sig")
+              if js_output != old_js:
+                  js_path.write_text(js_output, encoding="utf-8")
+                  changed.append("site.js")
+
+          print("修正対象：")
+          for name in changed:
+              print(" -", name)
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as report:
+                  report.write("## サイト案内の修正結果\n\n")
+                  for name in changed:
+                      report.write(f"- `{name}`\n")
+                  report.write(
+                      "\nGoogleフォームのデモ表記はサイト側の表示です。"
+                      "フォーム本体のタイトル・説明・回答設定は変更していません。\n"
+                  )
+                  report.write(
+                      "\n人事設定日：2027年1月28日〈創作設定〉。"
+                      "サイト案内整理日：2026年12月28日。\n"
+                  )
+          PY
+
+      - name: JavaScriptの構文を確認
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f site.js ]]; then
+            node --check site.js
+          fi
+
+      - name: 修正内容を保存
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- '*.html'
+          if [[ -f site.js ]]; then
+            git add -- site.js
+          fi
+          if git diff --cached --quiet; then
+            echo "追加の変更はありません。"
+          else
+            git commit -m "予約案内・人事情報を統一しフォームをデモ表記に変更"
+            git push origin HEAD:main
+          fi
+
+      - name: 公開の更新をリクエスト
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds"
+          {
+            echo ""
+            echo "## 公開について"
+            echo ""
+            echo "修正ファイルを保存し、GitHub Pagesの更新をリクエストしました。"
+            echo "公開処理が完了した後、実際のサイトで表示を確認してください。"
+          } >> "$GITHUB_STEP_SUMMARY"
