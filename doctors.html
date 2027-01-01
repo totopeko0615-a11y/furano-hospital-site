@@ -1205,5 +1205,133 @@ tr:last-child>*{border-bottom:0}
 })();
 </script>
 <!-- 病院長・名誉病院長の人事設定更新：ここまで -->
+  <!-- 広報本部長の設定・旧人事案内の修正：ここから -->
+<script>
+(() => {
+  "use strict";
+
+  function fixPersonnelInformation() {
+    const leaders = document.getElementById("leaders");
+    const grid = leaders?.querySelector(".grid");
+    const notice = document.getElementById(
+      "hospital-personnel-update"
+    );
+    const list = notice?.querySelector("dl");
+
+    if (!leaders || !grid || !notice || !list) {
+      console.error(
+        "追加修正を中止しました。前回の人事更新コードをご確認ください。"
+      );
+      return;
+    }
+
+    function normalizeName(name) {
+      return name.replace(/[\s\u3000]+/gu, "");
+    }
+
+    function findCard(name) {
+      return Array.from(
+        document.querySelectorAll("article.card")
+      ).find((card) => {
+        const heading = card.querySelector("h3");
+
+        return heading &&
+          normalizeName(heading.textContent) ===
+          normalizeName(name);
+      });
+    }
+
+    const mikaru = findCard("蝸堂みかる");
+    const honorary = findCard("紡木こかげ");
+    const role = mikaru?.querySelector(".role");
+    const message = mikaru?.querySelector(".message");
+
+    if (!mikaru || !role || !message) {
+      console.error(
+        "追加修正を中止しました。蝸堂みかるの紹介欄が見つかりません。"
+      );
+      return;
+    }
+
+    // 診療上の兼務は残し、経営上の役職を変更します。
+    const clinicalRoles = role.textContent
+      .trim()
+      .replace(
+        /^(?:病院長|病院広報本部長)\s*[／/]\s*/u,
+        ""
+      );
+
+    role.textContent = clinicalRoles
+      ? "病院広報本部長／" + clinicalRoles
+      : "病院広報本部長";
+
+    message.textContent =
+      "病院広報本部長の蝸堂みかるです。" +
+      "病院経営陣の一員として、石神病院長のもと、" +
+      "病院の取り組みや診療体制を分かりやすく伝えます。" +
+      "ホームページや院内のお知らせの情報を整理し、" +
+      "患者さん、ご家族、地域の皆さんと病院をつなぐ" +
+      "広報活動に取り組んでまいります。";
+
+    // 役職バッジを表示します。
+    let badge = mikaru.querySelector(".personnel-badge");
+
+    if (!badge) {
+      badge = document.createElement("span");
+      badge.className = "personnel-badge";
+      mikaru.prepend(badge);
+    }
+
+    badge.textContent = "病院広報本部長";
+
+    // 経営陣欄へ移動。既存の紹介を使うため重複しません。
+    if (honorary && honorary.parentElement === grid) {
+      honorary.after(mikaru);
+    } else {
+      grid.append(mikaru);
+    }
+
+    // 古い「人事設定のご案内」を削除します。
+    document.getElementById(
+      "personnel-setting-notice"
+    )?.remove();
+
+    // 前回追加した案内を、新しい役職一覧へ更新します。
+    const heading = notice.querySelector("h3");
+
+    if (heading) {
+      heading.textContent = "人事設定のご案内";
+    }
+
+    list.innerHTML = `
+      <dt>病院長</dt>
+      <dd>石神 のぞみ</dd>
+
+      <dt>名誉病院長</dt>
+      <dd>紡木 こかげ</dd>
+
+      <dt>病院広報本部長</dt>
+      <dd>蝸堂 みかる</dd>
+
+      <dt>最高顧問</dt>
+      <dd>笠木 緑</dd>
+
+      <dt>外部監査委員会・トミカ市長</dt>
+      <dd>海妹 四葉</dd>
+    `;
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener(
+      "DOMContentLoaded",
+      fixPersonnelInformation,
+      { once: true }
+    );
+  } else {
+    fixPersonnelInformation();
+  }
+})();
+</script>
+<!-- 広報本部長の設定・旧人事案内の修正：ここまで -->
 </body>
 </html>
