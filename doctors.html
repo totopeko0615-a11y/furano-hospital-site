@@ -923,5 +923,287 @@ tr:last-child>*{border-bottom:0}
 <small>© 2026 富良野希望未来病院グループ</small>
 </div>
 </footer>
+<!-- 病院長・名誉病院長の人事設定更新：ここから -->
+<style>
+  #hospital-personnel-update {
+    margin: 0 0 24px;
+    padding: 24px;
+    border: 1px solid #cbded5;
+    border-left: 6px solid #245c51;
+    border-radius: 14px;
+    background: #edf5f1;
+    color: #173f37;
+  }
+
+  #hospital-personnel-update h3 {
+    margin: 0 0 16px;
+    font-size: 1.2rem;
+  }
+
+  #hospital-personnel-update dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 12px 24px;
+    margin: 0;
+  }
+
+  #hospital-personnel-update dt {
+    font-weight: bold;
+  }
+
+  #hospital-personnel-update dd {
+    margin: 0;
+    font-weight: bold;
+    font-size: 1.1rem;
+  }
+
+  #hospital-personnel-update .personnel-note {
+    margin: 18px 0 0;
+    font-size: 0.85rem;
+  }
+
+  #leaders .card.personnel-director {
+    border: 2px solid #245c51;
+  }
+
+  #leaders .card.personnel-honorary {
+    border: 2px solid #655080;
+  }
+
+  .personnel-badge {
+    align-self: flex-start;
+    display: inline-block;
+    margin: 0 0 12px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: #245c51;
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: bold;
+  }
+
+  .personnel-honorary .personnel-badge {
+    background: #655080;
+  }
+
+  @media (max-width: 600px) {
+    #hospital-personnel-update {
+      padding: 20px;
+    }
+
+    #hospital-personnel-update dl {
+      grid-template-columns: 1fr;
+      gap: 4px;
+    }
+
+    #hospital-personnel-update dd + dt {
+      margin-top: 12px;
+    }
+  }
+</style>
+
+<script>
+(() => {
+  "use strict";
+
+  function updateHospitalPersonnel() {
+    const leaders = document.getElementById("leaders");
+    const grid = leaders?.querySelector(".grid");
+
+    if (!leaders || !grid) {
+      console.error(
+        "人事更新を中止しました。病院経営陣の掲載欄が見つかりません。"
+      );
+      return;
+    }
+
+    // 氏名の半角・全角スペースの違いを吸収します。
+    function normalizeName(value) {
+      return value.replace(/[\s\u3000]+/gu, "");
+    }
+
+    const cards = Array.from(
+      document.querySelectorAll("article.card")
+    );
+
+    function findUniqueCard(name) {
+      const matches = cards.filter((card) => {
+        const heading = card.querySelector("h3");
+
+        return heading &&
+          normalizeName(heading.textContent) === normalizeName(name);
+      });
+
+      return matches.length === 1 ? matches[0] : null;
+    }
+
+    const director = findUniqueCard("石神のぞみ");
+    const honorary = findUniqueCard("紡木こかげ");
+    const formerDirector = findUniqueCard("蝸堂みかる");
+
+    // 必要な紹介欄が揃っている場合にだけ更新します。
+    const requiredCards = [director, honorary, formerDirector];
+
+    const canUpdate = requiredCards.every((card) =>
+      card &&
+      card.querySelector(".role") &&
+      card.querySelector(".message")
+    );
+
+    if (!canUpdate) {
+      console.error(
+        "人事更新を中止しました。対象者の紹介欄がないか、重複しています。"
+      );
+      return;
+    }
+
+    // 先頭にある旧役職だけを外し、診療科などの兼務は残します。
+    function removeLeadingTitle(text, titles) {
+      const parts = text.trim().split(/[／/]/u);
+
+      if (titles.includes(parts[0].trim())) {
+        parts.shift();
+      }
+
+      return parts.join("／").trim();
+    }
+
+    function setLeadershipRole(card, title) {
+      const role = card.querySelector(".role");
+
+      const clinicalRoles = removeLeadingTitle(
+        role.textContent,
+        ["病院長", "名誉病院長", "副病院長代理"]
+      );
+
+      role.textContent = clinicalRoles
+        ? `${title}／${clinicalRoles}`
+        : title;
+    }
+
+    function setBadge(card, label, className) {
+      card.classList.remove(
+        "personnel-director",
+        "personnel-honorary"
+      );
+      card.classList.add(className);
+
+      let badge = card.querySelector(".personnel-badge");
+
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "personnel-badge";
+        card.prepend(badge);
+      }
+
+      badge.textContent = label;
+    }
+
+    // 石神のぞみ：病院長
+    setLeadershipRole(director, "病院長");
+    setBadge(director, "病院長", "personnel-director");
+
+    director.querySelector(".message").textContent =
+      "病院長の石神のぞみです。患者さんとご家族が安心して相談でき、" +
+      "職員が互いに支え合える病院を目指します。" +
+      "本院とトミカ分院、各診療科の連携を深め、" +
+      "特定の職員の献身だけに頼らない診療体制づくりに取り組みます。" +
+      "地域と現場の声を大切にし、判断の理由を丁寧に説明してまいります。";
+
+    // 紡木こかげ：名誉病院長
+    setLeadershipRole(honorary, "名誉病院長");
+    setBadge(honorary, "名誉病院長", "personnel-honorary");
+
+    honorary.querySelector(".message").textContent =
+      "名誉病院長の紡木こかげです。" +
+      "子どもたちとご家族が安心して相談できる診療を大切にしながら、" +
+      "石神病院長のもとで進める病院づくりを支えてまいります。" +
+      "患者さんを大切にすることと、働く人を大切にすること。" +
+      "その両方を諦めず、地域に寄り添う病院を皆さんと育てていきます。";
+
+    // 蝸堂みかる：「病院長」の表記だけを外し、その他の役職は維持
+    const formerRole = formerDirector.querySelector(".role");
+
+    formerRole.textContent = removeLeadingTitle(
+      formerRole.textContent,
+      ["病院長"]
+    );
+
+    formerDirector.querySelector(".message").textContent =
+      "小児科の診療と別館の運営を通じて、" +
+      "石神病院長のもとで新たな病院体制を支えます。" +
+      "患者さんとご家族、現場で働く職員の声に耳を傾け、" +
+      "安全確認と情報共有を大切にしながら、" +
+      "本院とトミカ分院の連携に取り組みます。";
+
+    // ２名の紹介を経営陣欄の先頭へ移動します。
+    // 元のカードを移動するため、紹介欄は重複しません。
+    grid.prepend(director, honorary);
+
+    // 既存の古い人事案内がある場合は取り除きます。
+    leaders.querySelectorAll("h3").forEach((heading) => {
+      if (
+        heading.textContent.trim() === "人事情報更新のお知らせ"
+      ) {
+        const oldNotice = heading.closest(".notice, .panel");
+
+        if (oldNotice && !oldNotice.contains(grid)) {
+          oldNotice.remove();
+        }
+      }
+    });
+
+    // 再実行時にも新しい案内を重複させません。
+    document.getElementById("hospital-personnel-update")?.remove();
+
+    const notice = document.createElement("section");
+    notice.id = "hospital-personnel-update";
+    notice.setAttribute(
+      "aria-labelledby",
+      "hospital-personnel-update-title"
+    );
+
+    notice.innerHTML = `
+      <h3 id="hospital-personnel-update-title">
+        病院長・名誉病院長のご案内
+      </h3>
+      <dl>
+        <dt>病院長</dt>
+        <dd>石神 のぞみ</dd>
+        <dt>名誉病院長</dt>
+        <dd>紡木 こかげ</dd>
+      </dl>
+      <p class="personnel-note">
+        創作設定上の役職情報です。
+        実在する人物・医療機関の人事を示すものではありません。
+      </p>
+    `;
+
+    grid.before(notice);
+
+    // ページ上部の旧人事更新表記も更新します。
+    document.querySelectorAll(".hero .note").forEach((note) => {
+      if (
+        /人事情報更新日|役職・監査体制/u.test(note.textContent)
+      ) {
+        note.textContent =
+          "役職設定：病院長・石神のぞみ／名誉病院長・紡木こかげ。" +
+          "人物の所属・役職・紹介文は創作設定です。";
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener(
+      "DOMContentLoaded",
+      updateHospitalPersonnel,
+      { once: true }
+    );
+  } else {
+    updateHospitalPersonnel();
+  }
+})();
+</script>
+<!-- 病院長・名誉病院長の人事設定更新：ここまで -->
 </body>
 </html>
